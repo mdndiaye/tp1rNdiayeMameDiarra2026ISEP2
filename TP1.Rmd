@@ -1,0 +1,320 @@
+---
+title: "TP R — Typage des données et Data Frame"
+author: "Mame Diarra Ndiaye"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    latex_engine: xelatex
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  error = TRUE,
+  warning = TRUE,
+  message = FALSE
+)
+```
+
+# Exercice 1 — Typage implicite et coercition
+
+```{r}
+x <- c(1,2,3)
+y <- c(TRUE,FALSE,TRUE)
+z <- c("4","5","6")
+w <- list(1,"2",TRUE)
+```
+
+## Type et mode
+
+```{r}
+typeof(x); mode(x)
+typeof(y); mode(y)
+typeof(z); mode(z)
+typeof(w); mode(w)
+```
+
+**Interprétation**
+
+- x : numeric  
+- y : logical  
+- z : character  
+- w : list  
+
+---
+
+## Analyse des expressions
+
+### Addition logique + numérique
+
+```{r}
+x + y
+```
+
+TRUE = 1 et FALSE = 0 → coercition logique vers numérique.
+
+---
+
+### Addition numeric + character (erreur attendue)
+
+```{r}
+x + z
+```
+
+Erreur attendue : impossible d’additionner numeric et character.
+
+---
+
+### Conversion explicite
+
+```{r}
+as.numeric(z) + x
+```
+
+Conversion explicite permettant le calcul.
+
+---
+
+### Transformation de la liste
+
+```{r}
+unlist(w)
+```
+
+```{r}
+unlist(w) + x
+```
+
+La présence d’un caractère force une conversion en character → erreur.
+
+---
+
+## Hiérarchie de coercition
+
+logical → integer → double → character
+
+---
+
+## Conversion dangereuse
+
+```{r}
+as.numeric(c("10","A","20"))
+```
+
+"A" devient NA → perte d’information.
+
+---
+
+## Fonction de détection
+
+```{r}
+detect_conversion_problem <- function(v){
+  suppressWarnings(
+    any(is.na(as.numeric(v)) & !is.na(v))
+  )
+}
+
+detect_conversion_problem(c("10","A","20"))
+```
+
+---
+
+# Exercice 2 — Structures hétérogènes
+
+```{r}
+A <- c(1,2,3)
+B <- c("a","b","c")
+C <- c(TRUE,FALSE,TRUE)
+
+D <- data.frame(A,B,C)
+```
+
+## Structure
+
+```{r}
+str(D)
+```
+
+Un data.frame accepte des types différents.
+
+---
+
+## Transformation en matrice
+
+```{r}
+M <- as.matrix(D)
+M
+```
+
+```{r}
+typeof(M)
+```
+
+Tout devient character.
+
+---
+
+## Perte d'information
+
+Les nombres deviennent du texte → calculs impossibles.
+
+---
+
+## Solution
+
+```{r}
+model.matrix(~ A + C, data=D)
+```
+
+---
+
+# Exercice 3 — Facteurs
+
+```{r}
+niveau <- c("faible","moyen","élevé","moyen","faible")
+```
+
+## Création facteur ordonné
+
+```{r}
+niveau <- factor(
+  niveau,
+  levels=c("faible","moyen","élevé"),
+  ordered=TRUE
+)
+
+niveau
+```
+
+---
+
+## Codes internes
+
+```{r}
+as.integer(niveau)
+```
+
+---
+
+## Danger
+
+```{r}
+as.numeric(niveau)
+```
+
+Renvoie les codes internes et non une vraie mesure.
+
+---
+
+## Conversion correcte
+
+```{r}
+as.numeric(as.character(niveau))
+```
+
+(si valeurs numériques).
+
+---
+
+## Analyse conditionnelle
+
+```{r}
+revenu <- c(100,200,300,250,150)
+
+mean(revenu[niveau=="élevé"])
+```
+
+---
+
+## Biais potentiel
+
+Un mauvais ordre des niveaux fausse les analyses économétriques.
+
+---
+
+# TP4 — Construction d’un data.frame
+
+## Création
+
+```{r}
+etudiants <- data.frame(
+  id = 1:6,
+  sexe = factor(c("F","M","F","M","F","M")),
+  filiere = factor(c("ISEP","ISE","AS","ISEP","AS","ISE")),
+  S1 = c(12,10,14,9,15,NA),
+  S2 = c(13,11,15,8,14,12),
+  boursier = logical(6),
+  region = c("Dakar","Thiès",NA,"Saint-Louis","Kaolack",NA)
+)
+
+etudiants$boursier <- c(TRUE,FALSE,TRUE,FALSE,TRUE,FALSE)
+```
+
+---
+
+## Moyenne annuelle
+
+```{r}
+etudiants$moyenne_annuelle <-
+rowMeans(etudiants[,c("S1","S2")], na.rm=TRUE)
+```
+
+---
+
+## Admission
+
+```{r}
+etudiants$resultat <-
+ifelse(etudiants$moyenne_annuelle>=12,
+       "Admis","Ajourné")
+
+etudiants$resultat <- factor(etudiants$resultat)
+```
+
+---
+
+## Filière ordonnée ?
+
+```{r}
+is.ordered(etudiants$filiere)
+```
+
+Non pertinent car absence d’ordre naturel.
+
+---
+
+## Vérification structure
+
+```{r}
+str(etudiants)
+summary(etudiants)
+```
+
+---
+
+## Fonction de contrôle
+
+```{r}
+controle <- function(df){
+
+  cat("Valeurs manquantes :\n")
+  print(colSums(is.na(df)))
+
+  cat("\nTypes :\n")
+  print(sapply(df,class))
+
+  cat("\nValeurs aberrantes S1/S2:\n")
+  print(df$S1[df$S1<0 | df$S1>20])
+  print(df$S2[df$S2<0 | df$S2>20])
+}
+
+controle(etudiants)
+```
+
+---
+
+## Implications statistiques
+
+- Régression : facteurs → variables indicatrices  
+- Mauvais typage ⇒ biais d’estimation  
+- Analyse factorielle nécessite des données numériques.
